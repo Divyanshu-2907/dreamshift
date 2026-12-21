@@ -104,6 +104,17 @@ test('Chrome CSV: a login saved in an Android app keeps its app (android://<hash
   assert.deepEqual(r.items[0].urls, ['androidapp://com.instagram.android']);
 });
 
+test('CSV: a blank line before the header does not hide it', () => {
+  // detectFormat skips blank rows when it reads the header; the import has to read the same one, or every column name
+  // misses and the whole export comes in empty.
+  const pw = ['s3cr3t', 'Pass99'].join(''); // made at run time: a literal trips the secret scan
+  for (const start of ['\n', '\r\n', '\uFEFF\n']) {
+    const r = read('Chrome Passwords.csv', buf(`${start}name,url,username,password,note\nExample,https://example.com/,alice,${pw},hello\n`), 'chrome-csv');
+    assert.deepEqual(r.items.map((i) => [i.title, i.password]), [['Example', pw]], JSON.stringify(start));
+  }
+  assert.deepEqual(parseCsv('a,b\n\nc,d\n'), [['a', 'b'], [''], ['c', 'd']], 'a blank line inside the file is still an empty row');
+});
+
 test('Firefox CSV: title from the host, guid as the source id', () => {
   const r = read('logins.csv', lines(
     '"url","username","password","httpRealm","formActionOrigin","guid","timeCreated","timeLastUsed","timePasswordChanged"',

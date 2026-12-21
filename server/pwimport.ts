@@ -51,9 +51,12 @@ const MAX_ZIP_BYTES = 50 * 1024 * 1024;
 
 // ---------- CSV (RFC 4180) ----------
 
-/** Rows of a CSV text: quoted fields, "" inside quotes, CR/LF or LF line ends, newlines inside quotes, BOM stripped. */
+/** Rows of a CSV text: quoted fields, "" inside quotes, CR/LF or LF line ends, newlines inside quotes, BOM and blank
+ *  lines before the header stripped. A blank line inside the file stays an empty row (the callers skip those); one in
+ *  front of the header would be read as the header itself, and then no column name of the export matches (the to-do
+ *  import strips them the same way, `parseCsv` in issueimport.ts). */
 export function parseCsv(text: string): string[][] {
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+  text = text.replace(/^﻿?(?:[^\S\r\n]*(?:\r\n|\r|\n))*/, '');
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
