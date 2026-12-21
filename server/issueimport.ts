@@ -432,6 +432,25 @@ function ymd(y: number, m: number, d: number): string | null {
 
 const SLASH_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/;
 
+const FULL_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+/** The month a written-out name says (Dec, Sept, February), 1 to 12; 0 for any other word, so "Marathon" is no March. */
+const monthOf = (word: string): number => {
+  const w = word.toLowerCase();
+  return w.length >= 3 ? FULL_MONTHS.findIndex((f) => f.startsWith(w)) + 1 : 0;
+};
+/** A written-out month with a day and a year ("Dec 16, 2026", "16 Dec 2026"): the day as YYYY-MM-DD, null when the text
+ *  names a day that month does not have, undefined when it names no such date at all (then nothing is checked). The
+ *  day written in the text, before any time zone moves it. */
+function textMonthDay(v: string): string | null | undefined {
+  // The day sits right before or right after the month's name; `(?![\d:])` keeps a year or a clock out of it.
+  const md = /(?:^|[^a-z])([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?![\d:])/i.exec(v);
+  const dm = /(?:^|[^\d.])(\d{1,2})(?:st|nd|rd|th)?\.?\s+([a-z]{3,9})\.?/i.exec(v);
+  const year = /\b(\d{4})\b/.exec(v);
+  const pair = md && monthOf(md[1]) ? { m: monthOf(md[1]), d: +md[2] } : dm && monthOf(dm[2]) ? { m: monthOf(dm[2]), d: +dm[1] } : null;
+  if (!pair || !year) return undefined;
+  return ymd(+year[1], pair.m, pair.d);
+}
+
 /** Whether a column's d/d/yyyy dates put the day first (UK, Europe, India: 16/12/2026) rather than the month (US):
  *  one date whose first number cannot be a month, and none whose second one cannot, as a spreadsheet decides. */
 export function dayFirstDates(cells: string[]): boolean {
@@ -480,6 +499,9 @@ export function csvDate(s: string, dayFirst = false, tz?: string | null): string
   if (m) return ymd(+m[3], +m[2], +m[1]);
   const t = Date.parse(v);
   if (!Number.isNaN(t) && /[a-z]/i.test(v)) {
+    // Date.parse rolls an impossible day into the next month ("Feb 29, 2026" is March 1), as it does for the ISO form
+    // above: a written-out month names its day plainly, so refuse it here too, before the parse is read.
+    if (textMonthDay(v) === null) return null;
     // Text timestamps that carry a time and zone (RFC 2822, "Dec 16, 2026 11:30 PM UTC") read as the day in `tz`;
     // date-only text ("Dec 16, 2026") keeps its written day.
     const zoned = /\d:\d/.test(v) && /(?:[+-]\d{2}:?\d{2}\b|\b(?:utc|gmt|z)\b)/i.test(v);

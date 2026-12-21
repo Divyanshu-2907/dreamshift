@@ -279,6 +279,13 @@ test('CSV: an impossible slash date cannot change the order of other dates in th
   assert.deepEqual(previewCsv(csv, 'dates.csv').sample.map((i) => i.due), ['2026-12-16', '2027-01-05', undefined]);
 });
 
+test('CSV: an impossible date with a written-out month is no date either', () => {
+  // Date.parse makes March 1 of "Feb 29, 2026"; the numeric and Jira forms of the same day are refused above.
+  assert.deepEqual(['Feb 29, 2026', 'Apr 31, 2026', '31 Apr 2026'].map((d) => csvDate(d)), [null, null, null]);
+  assert.equal(csvDate('Feb 29, 2024'), '2024-02-29');
+  assert.equal(csvDate('Marathon 31, 2026'), '2026-03-31', 'a word that only starts like a month is no month');
+});
+
 test('CSV import: unchecked completion flags keep existing to-dos open', () => {
   const csv = 'Title,ID,Completed\nPlan,FL-1,N\nCall,FL-2,off\nSend,FL-3,Unchecked\nPublish,FL-4,Yes\n';
   const name = 'Flags.csv';
